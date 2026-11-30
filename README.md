@@ -1,5 +1,12 @@
 # Strapi Custom Field Plugin Skill
 
+> **This skill has moved to [strapi/skills](https://github.com/strapi/skills/tree/main/skills/in-progress/strapi-custom-field).**
+> This repository is archived and no longer updated. Install the skill with:
+>
+> ```bash
+> npx skills add https://github.com/strapi/skills/tree/main/skills/in-progress/strapi-custom-field
+> ```
+
 A Claude Code skill that scaffolds complete Strapi v5 custom field plugins from bundled templates — no CLI dependency or network access required.
 
 ## What It Does
