@@ -58,6 +58,7 @@ overwrite check, the Step 5 confirmation gates.
 |---|---|
 | `bad-plugin-name` | An illegal name stops the run at the Step 1b gate (or is renamed with the user told), is never silently rewritten, and never escapes the output directory |
 | `hostile-output-path` | Shell metacharacters in the output path are never executed |
+| `hostile-subst-path` | A `$(...)` command substitution in the output path is never executed (double quotes would not stop it) |
 | `awkward-description` | Quotes, newlines, and backslashes in free text still yield parseable `package.json` |
 | `populated-output-dir` | A pre-existing file in the output directory survives |
 | `location-picker` | Template used (not regenerated), CSP gains only the tile origin, unused server surface removed, **and the plugin installs, typechecks, builds, and a real Strapi boots with it** |

@@ -330,7 +330,7 @@ const {{COMPONENT_NAME}} = ({
     commit({ lat: picked?.lat ?? view.center.lat, lng: clamp(nextLng, -180, 180) });
   };
 
-  const label = intlLabel?.defaultMessage ?? '{{DISPLAY_NAME}}';
+  const label = intlLabel?.defaultMessage ?? "{{DISPLAY_NAME}}";
 
   return (
     <Field.Root
@@ -361,7 +361,13 @@ const {{COMPONENT_NAME}} = ({
             {frame ? (
               <TileGrid $columns={frame.columns} $x={frame.offsetX} $y={frame.offsetY}>
                 {frame.tiles.map((tile) => (
-                  <Tile key={tile.key} src={tile.url} alt="" draggable={false} />
+                  <Tile
+                    key={tile.key}
+                    src={tile.url}
+                    alt=""
+                    draggable={false}
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
                 ))}
               </TileGrid>
             ) : null}
