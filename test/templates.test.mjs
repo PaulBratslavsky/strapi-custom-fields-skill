@@ -199,8 +199,14 @@ describe("CSP guidance stays narrow", () => {
     assert.ok(src, "could not locate the CSP origin pattern in Step 5b");
     const origin = new RegExp(src);
 
-    const examples = [...SKILL.matchAll(/'(https:\/\/[^']+)'/g)].map((m) => m[1]);
-    assert.ok(examples.length > 0, "no https:// CSP examples found");
+    // Collect every quoted source in every *-src example, not only the ones that
+    // already start with https:// — a source with no scheme is exactly the kind
+    // of example that would fail the gate. Skip only what Strapi itself ships.
+    const STRAPI_DEFAULTS = new Set(["'self'", "data:", "blob:", "market-assets.strapi.io", "'unsafe-inline'"]);
+    const examples = [...SKILL.matchAll(/'[a-z]+-src':\s*\[([^\]]*)\]/g)]
+      .flatMap((m) => [...m[1].matchAll(/"([^"]+)"|'([^']+)'/g)].map((q) => q[1] ?? q[2]))
+      .filter((v) => !STRAPI_DEFAULTS.has(v));
+    assert.ok(examples.length > 0, "no CSP examples found");
     for (const ok of [...examples, "https://localhost.dev:8443"]) {
       assert.match(ok, origin, `the pattern rejects an example the skill uses: ${ok}`);
     }
@@ -495,5 +501,41 @@ describe("confirmation gates", () => {
   test("Step 5c asks before installing or starting the user's app", () => {
     const step = SKILL.match(/#### 5c\. Install and Start[\s\S]*?### Step 6/)?.[0] ?? "";
     assert.match(step, /run them only after they agree/, "Step 5c runs install/develop without asking");
+  });
+});
+
+describe("PR #2 review follow-ups", () => {
+  test("location-picker tiles send a referrer (OpenStreetMap blocks requests without one)", () => {
+    const body = readTemplate("location-picker")["component/LocationPickerField.tsx"];
+    assert.ok(body, "LocationPickerField.tsx not found");
+    const tile = body.match(/<Tile\b[\s\S]*?\/>/)?.[0] ?? "";
+    assert.match(tile, /referrerPolicy="strict-origin-when-cross-origin"/);
+  });
+
+  test("path commands use single quotes, and Step 1b stops on shell-active characters", () => {
+    assert.ok(!/(cd|find) "<(output|strapi-app)-path>/.test(SKILL), "a path command still uses double quotes");
+    const step = SKILL.match(/### Step 1b[\s\S]*?### Step 1c/)?.[0] ?? "";
+    assert.match(step, /Double quotes do \*\*not\*\* make a path safe/);
+    assert.match(step, /contains `\$`, a backtick/);
+  });
+
+  test("free text is never inserted into a single-quoted TypeScript literal", () => {
+    for (const name of TEMPLATES) {
+      for (const [path, body] of Object.entries(readTemplate(name))) {
+        if (!/\.tsx?$/.test(path)) continue;
+        const all = body.match(/\{\{(DISPLAY_NAME|DESCRIPTION)\}\}/g)?.length ?? 0;
+        const doubleQuoted = body.match(/"\{\{(DISPLAY_NAME|DESCRIPTION)\}\}"/g)?.length ?? 0;
+        assert.equal(
+          doubleQuoted,
+          all,
+          `${name}/${path} puts free text somewhere other than a plain "..." literal`
+        );
+      }
+    }
+  });
+
+  test("starting over in Step 4 needs the same explicit yes as Step 2a", () => {
+    const step = SKILL.match(/### Step 4[\s\S]*?### Step 5/)?.[0] ?? "";
+    assert.match(step, /Deleting needs the same explicit yes as Step 2a/);
   });
 });

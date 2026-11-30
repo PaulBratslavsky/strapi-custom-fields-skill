@@ -40,13 +40,22 @@ component/tileMath.ts              →  admin/src/components/custom-field/<Compo
 ## Required CSP change
 
 The map loads tiles from OpenStreetMap, so the Strapi app's
-`config/middlewares.ts` needs one extra `img-src` entry and nothing else:
+`config/middlewares.ts` needs one extra `img-src` entry:
 
 ```typescript
 'img-src': ["'self'", 'data:', 'blob:', 'market-assets.strapi.io', 'https://tile.openstreetmap.org'],
 ```
 
-Do not widen any other directive. There are no iframes, no scripts, and no
+Do not widen any other directive.
+
+## Referrer policy on the tiles
+
+OpenStreetMap's tile usage policy requires a `Referer` header, and Strapi's
+security middleware sends `Referrer-Policy: no-referrer`. Without an override,
+every tile comes back as an "Access blocked" image. The tile `<img>` therefore
+sets `referrerPolicy="strict-origin-when-cross-origin"`. This sends only the
+admin's origin (for example `https://cms.example.com/`) to the tile server,
+never the full admin URL. Keep the attribute if you change tile providers. There are no iframes, no scripts, and no
 `fetch` calls, so `frame-src`, `script-src`, and `connect-src` stay untouched.
 
 **If you switch tile providers**, change `TILE_ORIGIN` in `tileMath.ts` and the

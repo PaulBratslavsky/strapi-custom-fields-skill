@@ -131,19 +131,24 @@ didn't notice surfaces later as a plugin that won't load.
 
 **Paths are the values that reach a shell.** `<output-path>` is interpolated
 into `cd`, `find`, and the `package.json` check below; `<strapi-app-path>` is
-interpolated in Step 5. Always **quote them** — `cd "<output-path>"` — so
-spaces, globs, redirection, and quoting characters are passed through as data
-rather than interpreted:
+interpolated in Step 5. Double quotes do **not** make a path safe: inside
+`"..."` the shell still runs `$(...)` and backticks, and a `"` in the path ends
+the quoted string. Handle paths in two steps:
+
+1. **If a path contains `$`, a backtick, `"`, `\`, or a newline, stop.** Do not
+   use it. Tell the user which character is the problem and ask for the
+   directory they meant.
+2. **Otherwise wrap it in single quotes**, and write any `'` inside the path as
+   `'\''`. Inside single quotes the shell interprets nothing, so spaces, globs,
+   `;`, `>` and `|` are passed through as data:
 
 ```bash
-cd "<output-path>"
-find "<output-path>" -type f -not -path '*/node_modules/*'
+cd '<output-path>'
+find '<output-path>' -type f -not -path '*/node_modules/*'
 ```
 
-Quoting is the fix, not a character blacklist — a list of "bad characters"
-always misses some (`>`, `<`, `*`, `?`, whitespace, `'`, `"`). If a path still
-looks like it contains a command rather than a location, stop and ask which
-directory was meant.
+If a path still looks like it contains a command rather than a location, stop
+and ask which directory was meant.
 
 ### Step 1c: Pick the package manager
 
@@ -219,13 +224,13 @@ description the user typed. `{{PKG_NAME}}` and `{{PLUGIN_ID}}` are already
 constrained by Step 1b and need no escaping.
 
 Write the result as `<output-path>/package.json`, then confirm it parses (for
-example `node -e "JSON.parse(require('fs').readFileSync(process.argv[1]))" "<output-path>/package.json"`)
+example `node -e "JSON.parse(require('fs').readFileSync(process.argv[1]))" '<output-path>/package.json'`)
 before moving on.
 
 **Important — dependency versions:** The template ships with pinned version ranges for Strapi packages. If the plugin will be integrated into an existing Strapi app (Step 5), align the versions with that app first: read the app's `package.json` and use the same `@strapi/strapi` version range so the plugin builds against the same APIs. In a monorepo with workspaces, use the workspace protocol (e.g., `"@strapi/strapi": "workspace:*"` for Yarn) instead. Never widen versions back to `"*"` — unpinned versions resolve to whatever is latest at install time, which breaks reproducibility and can pull in incompatible majors. Then install:
 
 ```bash
-cd "<output-path>"
+cd '<output-path>'
 <pm> install
 ```
 
@@ -238,7 +243,7 @@ Read `templates/plugin-base/README.md.template` and replace `{{PKG_NAME}}` and `
 List the generated files to confirm the structure:
 
 ```bash
-find "<output-path>" -type f -not -path '*/node_modules/*' -not -path '*/dist/*' | sort
+find '<output-path>' -type f -not -path '*/node_modules/*' -not -path '*/dist/*' | sort
 ```
 
 ### Step 3: Wire Up Custom Field Support
@@ -306,6 +311,12 @@ server API, skip this step and say so instead.
 | `{{DESCRIPTION}}` | Description text |
 | `{{ICON_NAME}}` | Icon component name (e.g., `PaintBrush`) |
 | `{{COMPONENT_NAME}}` | PascalCase component name derived from field name + "Field" (e.g., `ColorPickerField`) |
+
+`{{DISPLAY_NAME}}` and `{{DESCRIPTION}}` are free text, and in these files they
+land inside TypeScript string literals in double quotes (`"..."`). Escape them
+for that literal: `\` as `\\`, `"` as `\"`, and a newline as `\n` (the same
+escaping as Step 2c). Do not insert them unescaped, and do not put them inside
+single-quoted or template literals.
 
 #### Option B: Starting from scratch (no template)
 
@@ -403,7 +414,7 @@ The component must:
 ### Step 4: Build and Verify
 
 ```bash
-cd "<output-path>"
+cd '<output-path>'
 <pm> install
 <pm> run typecheck
 <pm> run build
@@ -431,7 +442,9 @@ If a step fails, read the error output, fix the issue, and re-run. Common issues
 **If you need to start over:** delete `<output-path>` entirely before
 re-scaffolding. A partial scaffold left from a failed run shadows the problem —
 stale files survive the re-copy and produce errors that don't match the current
-templates. Tell the user which directory you are deleting before you delete it.
+templates. Deleting needs the same explicit yes as Step 2a: name the exact
+directory, wait for clear agreement, and delete only that path. Without a clear
+yes, do not delete; scaffold into a new output path instead.
 
 **The build is not optional.** A plugin wired into a Strapi app via a local `resolve:` path (Step 5) is loaded from its `dist/` output — Strapi will not load an unbuilt plugin. Always run `<pm> run build` before starting the Strapi app, and rebuild (or use `<pm> run watch`) after component changes.
 
@@ -518,7 +531,7 @@ commands and the directory first, and run them only after they agree. If they
 would rather run them themselves, give them the commands and stop.
 
 ```bash
-cd "<strapi-app-path>"
+cd '<strapi-app-path>'
 <pm> install
 <pm> run develop
 ```
@@ -551,8 +564,8 @@ Checks run:
 
 Development workflow:
   1. Customize the React component in admin/src/components/custom-field/<Name>/index.tsx
-  2. Watch mode: cd "<output-path>" && <pm> run watch:link
-  3. Start Strapi: cd "<strapi-app-path>" && <pm> run develop
+  2. Watch mode: cd '<output-path>' && <pm> run watch:link
+  3. Start Strapi: cd '<strapi-app-path>' && <pm> run develop
   4. Add the custom field to a content type in the Content-Type Builder
 
 Security: External resources added? CSP updated minimally? User input sanitized?
@@ -660,15 +673,18 @@ Start from this base and add only the specific domains your plugin needs — do 
 **YouTube / Vimeo embeds:**
 ```typescript
 'frame-src': ["'self'", 'https://www.youtube.com', 'https://www.youtube-nocookie.com', 'https://player.vimeo.com'],
-'img-src': [..., 'img.youtube.com', 'i.ytimg.com', 'i.vimeocdn.com'],
+'img-src': [..., 'https://img.youtube.com', 'https://i.ytimg.com', 'https://i.vimeocdn.com'],
 ```
 
 **Raster map tiles (the `location-picker` template):**
 ```typescript
 'img-src': ["'self'", 'data:', 'blob:', 'market-assets.strapi.io', 'https://tile.openstreetmap.org'],
 ```
-Tiles are plain images, so this is the only directive that changes — no
-`script-src`, `frame-src`, or `connect-src` entry is needed.
+Tiles are plain images, so `img-src` is the only CSP directive that changes —
+no `script-src`, `frame-src`, or `connect-src` entry is needed. The tile `<img>`
+also sets `referrerPolicy="strict-origin-when-cross-origin"`: Strapi sends
+`Referrer-Policy: no-referrer`, and OpenStreetMap's tile server answers requests
+without a `Referer` with an "Access blocked" image instead of the map.
 
 **Google Maps / Mapbox:**
 ```typescript
